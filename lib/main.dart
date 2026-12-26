@@ -144,7 +144,7 @@ class AdminHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 3,
+      length: 4,
       child: Scaffold(
         backgroundColor: colorFondo,
         appBar: AppBar(
@@ -158,11 +158,13 @@ class AdminHomeScreen extends StatelessWidget {
             ),
           ],
           bottom: const TabBar(
+            isScrollable: true,
             labelColor: colorNaranja,
             unselectedLabelColor: Colors.white70,
             tabs: [
               Tab(text: 'Pendientes'),
               Tab(text: 'Activos'),
+              Tab(text: 'Pedidos'),
               Tab(text: 'Resumen'),
             ],
           ),
@@ -171,6 +173,7 @@ class AdminHomeScreen extends StatelessWidget {
           children: [
             _NegociosLista(status: 'pending'),
             _NegociosLista(status: 'active'),
+            _PedidosLista(),
             _ResumenAdmin(),
           ],
         ),
@@ -267,6 +270,92 @@ class _NegociosLista extends StatelessWidget {
                             ),
                         ],
                       ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _PedidosLista extends StatelessWidget {
+  const _PedidosLista();
+
+  String _estado(Map<String, dynamic> pedido) {
+    switch (pedido['status']) {
+      case 'pending':
+        return 'Pendiente de aceptar';
+      case 'accepted':
+        return pedido['paymentStatus'] == 'paid'
+            ? 'Entregado y cobrado'
+            : 'Aceptado, por cobrar';
+      case 'rejected':
+        return 'Rechazado';
+      default:
+        return pedido['status'] ?? '';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('orders')
+          .orderBy('createdAt', descending: true)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return Center(
+              child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('Error: ${snapshot.error}',
+                textAlign: TextAlign.center, style: estiloError),
+          ));
+        }
+        if (!snapshot.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final docs = snapshot.data!.docs;
+        if (docs.isEmpty) {
+          return const Center(
+            child: Text('Todavía no hay pedidos.',
+                style: TextStyle(color: Colors.white70)),
+          );
+        }
+        return ListView(
+          children: [
+            for (final doc in docs)
+              Card(
+                color: const Color(0xFF13204A),
+                margin: const EdgeInsets.all(8),
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(doc.data()['businessName'] ?? '',
+                          style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 16)),
+                      Text('Cliente: ${doc.data()['customerName'] ?? ''}',
+                          style: const TextStyle(color: Colors.white70)),
+                      Text(
+                          'Entregar en: ${doc.data()['deliveryAddress'] ?? 'Sin dirección'}',
+                          style: const TextStyle(color: Colors.white70)),
+                      Text('Subtotal: \$${doc.data()['subtotal']} MXN',
+                          style: const TextStyle(color: Colors.white70)),
+                      Text(
+                          'Envío: ${doc.data()['deliveryFee'] ?? '-'} · Total: ${doc.data()['total'] ?? '-'} MXN',
+                          style: const TextStyle(color: Colors.white70)),
+                      const SizedBox(height: 4),
+                      Text(_estado(doc.data()),
+                          style: const TextStyle(
+                              color: colorNaranja,
+                              fontWeight: FontWeight.bold)),
                     ],
                   ),
                 ),
