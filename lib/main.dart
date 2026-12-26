@@ -144,7 +144,7 @@ class AdminHomeScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DefaultTabController(
-      length: 4,
+      length: 5,
       child: Scaffold(
         backgroundColor: colorFondo,
         appBar: AppBar(
@@ -164,6 +164,7 @@ class AdminHomeScreen extends StatelessWidget {
             tabs: [
               Tab(text: 'Pendientes'),
               Tab(text: 'Activos'),
+              Tab(text: 'Suspendidos'),
               Tab(text: 'Pedidos'),
               Tab(text: 'Resumen'),
             ],
@@ -173,6 +174,7 @@ class AdminHomeScreen extends StatelessWidget {
           children: [
             _NegociosLista(status: 'pending'),
             _NegociosLista(status: 'active'),
+            _NegociosLista(status: 'suspended'),
             _PedidosLista(),
             _ResumenAdmin(),
           ],
@@ -192,6 +194,68 @@ class _NegociosLista extends StatelessWidget {
         .collection('businesses')
         .doc(id)
         .update({'status': nuevo});
+  }
+
+  Future<void> _registrarPago(String id) async {
+    final ahora = DateTime.now();
+    await FirebaseFirestore.instance
+        .collection('businesses')
+        .doc(id)
+        .update({
+      'lastPaymentDate': Timestamp.fromDate(ahora),
+      'nextDueDate':
+          Timestamp.fromDate(ahora.add(const Duration(days: 30))),
+    });
+  }
+
+  List<Widget> _botones(String id, Map<String, dynamic> data) {
+    switch (status) {
+      case 'pending':
+        return [
+          TextButton(
+            onPressed: () => _cambiarEstado(id, 'rejected'),
+            child: const Text('Rechazar',
+                style: TextStyle(color: Colors.redAccent)),
+          ),
+          const SizedBox(width: 8),
+          ElevatedButton(
+            onPressed: () => _cambiarEstado(id, 'active'),
+            child: const Text('Aprobar'),
+          ),
+        ];
+      case 'active':
+        return [
+          OutlinedButton(
+            onPressed: () => _registrarPago(id),
+            child: const Text('Registrar pago de mensualidad'),
+          ),
+          const SizedBox(width: 8),
+          OutlinedButton(
+            onPressed: () => _cambiarEstado(id, 'suspended'),
+            child: const Text('Suspender'),
+          ),
+        ];
+      case 'suspended':
+        return [
+          ElevatedButton(
+            onPressed: () => _cambiarEstado(id, 'active'),
+            child: const Text('Reactivar'),
+          ),
+        ];
+      default:
+        return [];
+    }
+  }
+
+  String _textoMensualidad(Map<String, dynamic> data) {
+    final vence = data['nextDueDate'];
+    if (vence is! Timestamp) return 'Sin pago registrado';
+    final fecha = vence.toDate();
+    final vencido = fecha.isBefore(DateTime.now());
+    final dia = '${fecha.day}/${fecha.month}/${fecha.year}';
+    return vencido
+        ? 'Vencida el $dia'
+        : 'Al corriente, vence el $dia';
   }
 
   @override
@@ -244,31 +308,14 @@ class _NegociosLista extends StatelessWidget {
                           style: const TextStyle(color: colorNaranja)),
                       Text('Dirección: ${doc.data()['address']}',
                           style: const TextStyle(color: Colors.white70)),
+                      if (status == 'active')
+                        Text(_textoMensualidad(doc.data()),
+                            style: const TextStyle(color: Colors.white)),
                       const SizedBox(height: 8),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          if (status == 'pending') ...[
-                            TextButton(
-                              onPressed: () =>
-                                  _cambiarEstado(doc.id, 'rejected'),
-                              child: const Text('Rechazar',
-                                  style:
-                                      TextStyle(color: Colors.redAccent)),
-                            ),
-                            const SizedBox(width: 8),
-                            ElevatedButton(
-                              onPressed: () =>
-                                  _cambiarEstado(doc.id, 'active'),
-                              child: const Text('Aprobar'),
-                            ),
-                          ] else
-                            OutlinedButton(
-                              onPressed: () =>
-                                  _cambiarEstado(doc.id, 'suspended'),
-                              child: const Text('Suspender'),
-                            ),
-                        ],
+                      Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 8,
+                        children: _botones(doc.id, doc.data()),
                       ),
                     ],
                   ),
@@ -379,10 +426,25 @@ class _ResumenAdmin extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
         final docs = snapshot.data!.docs;
+        final ahora = DateTime.now();
         final activos =
             docs.where((d) => d.data()['status'] == 'active').toList();
         final pendientes =
             docs.where((d) => d.data()['status'] == 'pending').length;
+        final suspendidos =
+            docs.where((d) => d.data()['status'] == 'suspended').length;
+
+        int alCorriente = 0;
+        int vencidos = 0;
+        for (final d in activos) {
+          final vence = d.data()['nextDueDate'];
+          if (vence is Timestamp && vence.toDate().isAfter(ahora)) {
+            alCorriente++;
+          } else {
+            vencidos++;
+          }
+        }
+
         final ingresoMensual = activos.fold<int>(
             0,
             (suma, d) =>
@@ -399,7 +461,13 @@ class _ResumenAdmin extends StatelessWidget {
               Text('Activos: ${activos.length}',
                   style: const TextStyle(color: Colors.white, fontSize: 18)),
               const SizedBox(height: 8),
+              Text('Al corriente: $alCorriente · Vencidos: $vencidos',
+                  style: const TextStyle(color: Colors.white, fontSize: 18)),
+              const SizedBox(height: 8),
               Text('Pendientes de aprobar: $pendientes',
+                  style: const TextStyle(color: Colors.white, fontSize: 18)),
+              const SizedBox(height: 8),
+              Text('Suspendidos: $suspendidos',
                   style: const TextStyle(color: Colors.white, fontSize: 18)),
               const SizedBox(height: 16),
               Text('Ingreso mensual por planes: \$$ingresoMensual MXN',
