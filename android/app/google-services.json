@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "567953995014",
+    "project_id": "orion-express-5728b",
+    "storage_bucket": "orion-express-5728b.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:567953995014:android:a39e4c4b92bdf957adda87",
+        "android_client_info": {
+          "package_name": "com.orion.orion_admin"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "567953995014-1qpa73erluk1ujkdp3s3kdb808ujvrc6.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.orion.orion_admin",
+            "certificate_hash": "ff2372ef9010ea7c74a22c1c6719be9f7cc07a39"
+          }
+        },
+        {
+          "client_id": "567953995014-hhhcg14bt3pl3cn1un1e9qaf6m67rgs5.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDffzd_tlXfqS8Epf3Ne4r6nFLrAW910Hg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "567953995014-hhhcg14bt3pl3cn1un1e9qaf6m67rgs5.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

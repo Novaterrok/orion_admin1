@@ -1,7 +1,9 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 const firebaseOptions = FirebaseOptions(
   apiKey: "AIzaSyAVIsUW4SHlD5GXPiZ89EMkM2ZWJVJKcrM",
@@ -43,6 +45,29 @@ class OrionAdminApp extends StatelessWidget {
 
 bool _esAdmin(User? user) => user?.email == correoAdmin;
 
+// Web: ventana emergente de Google. Android: paquete google_sign_in.
+Future<User?> _iniciarSesion() async {
+  if (kIsWeb) {
+    final cred =
+        await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
+    return cred.user;
+  }
+  final googleUser = await GoogleSignIn().signIn();
+  if (googleUser == null) return null;
+  final auth = await googleUser.authentication;
+  final credential = GoogleAuthProvider.credential(
+    accessToken: auth.accessToken,
+    idToken: auth.idToken,
+  );
+  final cred = await FirebaseAuth.instance.signInWithCredential(credential);
+  return cred.user;
+}
+
+Future<void> _cerrarSesion() async {
+  await FirebaseAuth.instance.signOut();
+  if (!kIsWeb) await GoogleSignIn().signOut();
+}
+
 // ---------- ACCESO ----------
 
 class AdminLoginScreen extends StatefulWidget {
@@ -63,9 +88,8 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
       _error = null;
     });
     try {
-      final cred =
-          await FirebaseAuth.instance.signInWithPopup(GoogleAuthProvider());
-      setState(() => _user = cred.user);
+      final user = await _iniciarSesion();
+      setState(() => _user = user);
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -74,7 +98,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
   }
 
   Future<void> _signOut() async {
-    await FirebaseAuth.instance.signOut();
+    await _cerrarSesion();
     setState(() => _user = null);
   }
 
@@ -104,7 +128,7 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
     }
 
     if (_user != null) {
-      return const AdminHomeScreen();
+      return AdminHomeScreen(onSignOut: _signOut);
     }
 
     return Scaffold(
@@ -139,7 +163,9 @@ class _AdminLoginScreenState extends State<AdminLoginScreen> {
 // ---------- PANEL ----------
 
 class AdminHomeScreen extends StatelessWidget {
-  const AdminHomeScreen({super.key});
+  final Future<void> Function() onSignOut;
+
+  const AdminHomeScreen({super.key, required this.onSignOut});
 
   @override
   Widget build(BuildContext context) {
@@ -154,7 +180,7 @@ class AdminHomeScreen extends StatelessWidget {
           actions: [
             IconButton(
               icon: const Icon(Icons.logout),
-              onPressed: () => FirebaseAuth.instance.signOut(),
+              onPressed: onSignOut,
             ),
           ],
           bottom: const TabBar(
@@ -208,7 +234,7 @@ class _NegociosLista extends StatelessWidget {
     });
   }
 
-  List<Widget> _botones(String id, Map<String, dynamic> data) {
+  List<Widget> _botones(String id) {
     switch (status) {
       case 'pending':
         return [
@@ -253,9 +279,7 @@ class _NegociosLista extends StatelessWidget {
     final fecha = vence.toDate();
     final vencido = fecha.isBefore(DateTime.now());
     final dia = '${fecha.day}/${fecha.month}/${fecha.year}';
-    return vencido
-        ? 'Vencida el $dia'
-        : 'Al corriente, vence el $dia';
+    return vencido ? 'Vencida el $dia' : 'Al corriente, vence el $dia';
   }
 
   @override
@@ -315,7 +339,7 @@ class _NegociosLista extends StatelessWidget {
                       Wrap(
                         alignment: WrapAlignment.end,
                         spacing: 8,
-                        children: _botones(doc.id, doc.data()),
+                        children: _botones(doc.id),
                       ),
                     ],
                   ),
